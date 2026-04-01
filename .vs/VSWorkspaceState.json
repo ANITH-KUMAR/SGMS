@@ -1,0 +1,13 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\backend",
+    "\\backend\\config",
+    "\\backend\\models",
+    "\\backend\\public",
+    "\\backend\\routes",
+    "\\backend\\services"
+  ],
+  "SelectedNode": "\\backend\\routes\\Voice.js",
+  "PreviewInSolutionExplorer": false
+}

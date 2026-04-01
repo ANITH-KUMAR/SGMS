@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SGMS Query Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #0b0d11;
+      --surface:  #111318;
+      --card:     #161920;
+      --border:   #252830;
+      --border2:  #2e3240;
+      --accent:   #6ee7b7;
+      --accent2:  #818cf8;
+      --accent3:  #f59e0b;
+      --text:     #e2e8ef;
+      --muted:    #5a6072;
+      --muted2:   #8896aa;
+      --danger:   #f87171;
+      --success:  #6ee7b7;
+      --mono:     'Space Mono', monospace;
+      --sans:     'DM Sans', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .logo-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: blink 2.5s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .logo-text { font-family: var(--mono); font-size: 15px; color: var(--text); letter-spacing: 0.02em; }
+    .logo-sub  { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .status-pill {
+      font-family: var(--mono); font-size: 11px;
+      background: rgba(110,231,183,0.08);
+      border: 1px solid rgba(110,231,183,0.2);
+      color: var(--accent);
+      padding: 4px 12px; border-radius: 20px;
+    }
+
+    /* ── Main layout ── */
+    .main { display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: calc(100vh - 61px); }
+
+    /* ── Left panel ── */
+    .left-panel {
+      padding: 28px 24px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 10px;
+    }
+
+    /* ── Mic button ── */
+    .mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0; }
+    #mic-btn {
+      width: 80px; height: 80px; border-radius: 50%;
+      border: 1.5px solid var(--border2);
+      background: var(--card);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      position: relative;
+    }
+    #mic-btn:hover { border-color: var(--accent); background: rgba(110,231,183,0.06); }
+    #mic-btn.listening {
+      border-color: var(--accent);
+      background: rgba(110,231,183,0.1);
+    }
+    #mic-btn.listening::before {
+      content: '';
+      position: absolute;
+      inset: -8px; border-radius: 50%;
+      border: 1.5px solid rgba(110,231,183,0.3);
+      animation: ripple 1.2s ease-out infinite;
+    }
+    #mic-btn.listening::after {
+      content: '';
+      position: absolute;
+      inset: -18px; border-radius: 50%;
+      border: 1px solid rgba(110,231,183,0.15);
+      animation: ripple 1.2s ease-out infinite 0.3s;
+    }
+    @keyframes ripple { from{transform:scale(1);opacity:1} to{transform:scale(1.2);opacity:0} }
+    #mic-btn svg { width: 28px; height: 28px; transition: all 0.2s; }
+    #mic-btn.listening svg { stroke: var(--accent); }
+    .mic-status {
+      font-family: var(--mono); font-size: 12px;
+      color: var(--muted2); text-align: center;
+    }
+    .mic-status.active { color: var(--accent); }
+
+    /* ── Transcript ── */
+    #transcript-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: var(--sans);
+      font-size: 14px;
+      color: var(--text);
+      min-height: 72px;
+      line-height: 1.6;
+      transition: border-color 0.2s;
+    }
+    #transcript-box.interim { color: var(--muted2); border-color: var(--border2); }
+    #transcript-box.placeholder { color: var(--muted); font-style: italic; }
+
+    /* ── Examples ── */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-family: var(--mono); font-size: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 10px;
+      color: var(--muted2);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover { border-color: var(--accent2); color: var(--accent2); background: rgba(129,140,248,0.06); }
+
+    /* ── Generated query panel ── */
+    .query-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: none;
+    }
+    .query-card.visible { display: block; }
+    .query-card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(129,140,248,0.06);
+    }
+    .query-badge {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--accent2);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .query-badge::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent2);
+    }
+    .query-desc {
+      font-size: 12px; color: var(--muted2);
+    }
+    .query-body {
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #a5b4fc;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.7;
+    }
+
+    /* ── Right panel (results) ── */
+    .right-panel {
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .results-header {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .count-badge {
+      font-family: var(--mono); font-size: 11px;
+      background: rgba(245,158,11,0.1);
+      border: 1px solid rgba(245,158,11,0.25);
+      color: var(--accent3);
+      padding: 3px 10px; border-radius: 4px;
+    }
+
+    /* ── Empty / loading states ── */
+    .empty-state {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px;
+      padding: 60px 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .empty-icon { font-size: 32px; opacity: 0.4; }
+    .empty-text { font-family: var(--mono); font-size: 12px; line-height: 1.8; }
+
+    .loader {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 60px 20px;
+    }
+    .loader.active { display: flex; }
+    .loader-bar {
+      width: 180px; height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .loader-fill {
+      height: 100%; width: 40%;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: slide 1s ease-in-out infinite alternate;
+    }
+    @keyframes slide { from{transform:translateX(-100%)} to{transform:translateX(250%)} }
+    .loader-text { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+    /* ── Results table ── */
+    .results-wrap { display: none; }
+    .results-wrap.visible { display: block; }
+    .result-table-outer { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+    table {
+      width: 100%; border-collapse: collapse;
+      font-size: 12px;
+    }
+    thead tr { background: rgba(255,255,255,0.03); }
+    th {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted2);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 12px;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--sans);
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    td.num { font-family: var(--mono); color: var(--accent3); }
+    td.id  { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    td.date { font-family: var(--mono); font-size: 11px; color: var(--muted2); }
+
+    /* ── Error card ── */
+    .error-card {
+      display: none;
+      background: rgba(248,113,113,0.06);
+      border: 1px solid rgba(248,113,113,0.2);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: var(--mono); font-size: 12px;
+      color: var(--danger);
+      line-height: 1.6;
+    }
+    .error-card.visible { display: block; }
+
+    /* ── History ── */
+    .history-list { display: flex; flex-direction: column; gap: 6px; }
+    .history-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .history-item:hover { border-color: var(--border2); }
+    .history-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .history-dot.ok  { background: var(--accent); }
+    .history-dot.err { background: var(--danger); }
+    .history-text { font-size: 12px; color: var(--muted2); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .history-time { font-family: var(--mono); font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+    /* ── Spinner in status ── */
+    .spin {
+      display: inline-block; width: 10px; height: 10px;
+      border: 1.5px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: sp 0.6s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes sp { to{transform:rotate(360deg)} }
+
+    /* ── Responsive ── */
+    @media (max-width: 780px) {
+      .main { grid-template-columns: 1fr; }
+      .left-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo-dot"></div>
+    <div>
+      <div class="logo-text">SGMS // Query Console</div>
+      <div class="logo-sub">voice → mongodb</div>
+    </div>
+  </div>
+  <div class="status-pill" id="conn-pill">● connecting</div>
+</div>
+
+<div class="main">
+
+  <!-- ─── Left panel ─── -->
+  <div class="left-panel">
+
+    <!-- Mic -->
+    <div>
+      <div class="section-label">voice input</div>
+      <div class="mic-wrap">
+        <button id="mic-btn" title="Click to speak">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--muted2)" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="11" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+            <line x1="8"  y1="21" x2="16" y2="21"/>
+          </svg>
+        </button>
+        <div class="mic-status" id="mic-status">click to speak</div>
+      </div>
+    </div>
+
+    <!-- Transcript -->
+    <div>
+      <div class="section-label">transcript</div>
+      <div id="transcript-box" class="placeholder">Your question will appear here…</div>
+    </div>
+
+    <!-- Generated query -->
+    <div>
+      <div class="section-label">generated query</div>
+      <div class="query-card" id="query-card">
+        <div class="query-card-header">
+          <span class="query-badge" id="query-badge">AGGREGATE</span>
+          <span class="query-desc" id="query-desc"></span>
+        </div>
+        <div class="query-body" id="query-body"></div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-card" id="error-card"></div>
+
+    <!-- Examples -->
+    <div>
+      <div class="section-label">example queries</div>
+      <div class="chips">
+        <span class="chip" onclick="sendText(this.innerText)">show all products</span>
+        <span class="chip" onclick="sendText(this.innerText)">items expiring this week</span>
+        <span class="chip" onclick="sendText(this.innerText)">low stock products</span>
+        <span class="chip" onclick="sendText(this.innerText)">total revenue</span>
+        <span class="chip" onclick="sendText(this.innerText)">all closed bills today</span>
+        <span class="chip" onclick="sendText(this.innerText)">how many customers do we have</span>
+        <span class="chip" onclick="sendText(this.innerText)">products with price above 50</span>
+        <span class="chip" onclick="sendText(this.innerText)">maggi stock quantity</span>
+        <span class="chip" onclick="sendText(this.innerText)">top 5 selling products</span>
+        <span class="chip" onclick="sendText(this.innerText)">bills opened today</span>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div>
+      <div class="section-label">history</div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+
+  </div>
+
+  <!-- ─── Right panel ─── -->
+  <div class="right-panel">
+
+    <!-- Empty state -->
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">⌬</div>
+      <div class="empty-text">
+        speak a question or click an example<br/>
+        results will appear here
+      </div>
+    </div>
+
+    <!-- Loader -->
+    <div class="loader" id="loader">
+      <div class="loader-bar"><div class="loader-fill"></div></div>
+      <div class="loader-text">asking openai · building query · running…</div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-wrap" id="results-wrap">
+      <div class="results-header">
+        <div class="section-label" style="margin:0">results</div>
+        <span class="count-badge" id="count-badge">0 records</span>
+      </div>
+      <div class="result-table-outer" style="margin-top:12px">
+        <table id="result-table">
+          <thead id="result-thead"><tr></tr></thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const BACKEND = "http://localhost:4000";
+
+  // ── Connection check ──────────────────────────────────────
+  fetch(BACKEND + "/voice/active-bill")
+    .then(r => r.ok ? setConn(true) : setConn(false))
+    .catch(() => setConn(false));
+
+  function setConn(ok) {
+    const pill = document.getElementById("conn-pill");
+    if (ok) { pill.textContent = "● online"; pill.style.color = "var(--accent)"; pill.style.borderColor = "rgba(110,231,183,0.3)"; }
+    else     { pill.textContent = "● offline"; pill.style.color = "var(--danger)"; pill.style.borderColor = "rgba(248,113,113,0.3)"; }
+  }
+
+  // ── Speech Recognition ────────────────────────────────────
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, isListening = false, finalTx = "";
+
+  if (!SR) {
+    document.getElementById("mic-status").textContent = "⚠ use Chrome for mic support";
+    document.getElementById("mic-btn").disabled = true;
+  } else {
+    recognition = new SR();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      isListening = true; finalTx = "";
+      setMicState(true);
+      setTx("", false, true);
+    };
+
+    recognition.onresult = (e) => {
+  let interim = "";
+  for (let i = e.resultIndex; i < e.results.length; i++) {
+    if (e.results[i].isFinal) finalTx += e.results[i][0].transcript;
+    else interim += e.results[i][0].transcript;
+  }
+  if (interim) setTx(interim, true, false);
+};
+    recognition.onspeechend = () => recognition.stop();
+
+    recognition.onerror = (e) => {
+      let m = e.error;
+      if (e.error === "not-allowed")   m = "mic blocked — allow in browser settings";
+      if (e.error === "no-speech")     m = "no speech detected";
+      if (e.error === "network")       m = "network error";
+      document.getElementById("mic-status").textContent = "⚠ " + m;
+      setMicState(false);
+    };
+
+    recognition.onend = () => {
+  if (finalTx) { setTx(finalTx, false, false); submit(finalTx.trim()); finalTx = ""; }
+  setMicState(false);
+};
+  }
+
+  document.getElementById("mic-btn").addEventListener("click", () => {
+    if (!recognition) return;
+    if (isListening) { recognition.stop(); return; }
+    finalTx = "";
+    try { recognition.start(); } catch(e) { console.error(e); }
+  });
+
+  function setMicState(on) {
+    isListening = on;
+    const btn = document.getElementById("mic-btn");
+    const st  = document.getElementById("mic-status");
+    btn.classList.toggle("listening", on);
+    btn.querySelector("svg").style.stroke = on ? "var(--accent)" : "var(--muted2)";
+    st.textContent = on ? "● listening…" : "click to speak";
+    st.className = "mic-status" + (on ? " active" : "");
+  }
+
+  function setTx(text, interim, empty) {
+    const box = document.getElementById("transcript-box");
+    if (empty) { box.textContent = "Your question will appear here…"; box.className = "placeholder"; return; }
+    box.textContent = text;
+    box.className = interim ? "interim" : "";
+  }
+
+  // ── Submit ────────────────────────────────────────────────
+  async function submit(text) {
+    if (!text) return;
+    showLoader(true);
+    hideResults();
+    hideError();
+    hideQueryCard();
+
+    try {
+      const res = await fetch(BACKEND + "/voice/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: text }),
+      });
+      const data = await res.json();
+      showLoader(false);
+
+      if (!data.success) {
+        showError(data.message || "Unknown error.");
+        addHistory(text, false);
+        return;
+      }
+
+      showQueryCard(data);
+      showResults(data);
+      addHistory(text, true);
+      if (data.message) speak(data.message);
+
+    } catch(err) {
+      showLoader(false);
+      showError("Cannot reach backend — is the server running on port 4000?");
+      addHistory(text, false);
+    }
+  }
+
+  function sendText(text) {
+    setTx(text, false, false);
+    submit(text);
+  }
+
+  // ── UI helpers ────────────────────────────────────────────
+  function showLoader(on) {
+    document.getElementById("loader").className = on ? "loader active" : "loader";
+    document.getElementById("empty-state").style.display = on ? "none" : "";
+  }
+
+  function hideResults() {
+    document.getElementById("results-wrap").className = "results-wrap";
+    document.getElementById("empty-state").style.display = "flex";
+  }
+
+  function hideError() {
+    document.getElementById("error-card").className = "error-card";
+  }
+
+  function hideQueryCard() {
+    document.getElementById("query-card").className = "query-card";
+  }
+
+  function showError(msg) {
+    const c = document.getElementById("error-card");
+    c.className = "error-card visible";
+    c.textContent = "⚠ " + msg;
+    document.getElementById("empty-state").style.display = "none";
+  }
+
+  function showQueryCard(data) {
+    const card = document.getElementById("query-card");
+    card.className = "query-card visible";
+    document.getElementById("query-badge").textContent = data.operation?.toUpperCase() + " → " + data.collection;
+    document.getElementById("query-desc").textContent = data.description || "";
+    const q = data.query || {};
+    const display = q.pipeline
+      ? { pipeline: q.pipeline }
+      : { filter: q.filter, sort: q.sort, limit: q.limit };
+    document.getElementById("query-body").textContent = JSON.stringify(display, null, 2);
+  }
+
+  function showResults(data) {
+    const results = data.results || [];
+    document.getElementById("empty-state").style.display = "none";
+    document.getElementById("results-wrap").className = "results-wrap visible";
+    document.getElementById("count-badge").textContent = results.length + " record" + (results.length !== 1 ? "s" : "");
+
+    const thead = document.getElementById("result-thead");
+    const tbody = document.getElementById("result-tbody");
+    thead.innerHTML = "<tr></tr>";
+    tbody.innerHTML = "";
+
+    if (!results.length) {
+      tbody.innerHTML = `<tr><td colspan="99" style="text-align:center;color:var(--muted);padding:24px;font-family:var(--mono);font-size:11px;">no records found</td></tr>`;
+      return;
+    }
+
+    // Collect all keys from all rows (flatten 1 level)
+    const allKeys = new Set();
+    results.forEach(r => Object.keys(flatten(r)).forEach(k => allKeys.add(k)));
+    const keys = [...allKeys].slice(0, 20); // cap columns
+
+    // Header
+    const hrow = thead.querySelector("tr");
+    keys.forEach(k => {
+      const th = document.createElement("th");
+      th.textContent = k;
+      hrow.appendChild(th);
+    });
+
+    // Rows
+    results.forEach(row => {
+      const flat = flatten(row);
+      const tr = document.createElement("tr");
+      keys.forEach(k => {
+        const td = document.createElement("td");
+        const val = flat[k];
+        const str = val === undefined ? "—" : String(val);
+
+        // Classify cell type
+        if (k === "_id" || k.endsWith("Id")) td.className = "id";
+        else if (typeof val === "number") td.className = "num";
+        else if (k.toLowerCase().includes("date") || k.toLowerCase().includes("at")) td.className = "date";
+
+        td.textContent = str.length > 40 ? str.slice(0, 38) + "…" : str;
+        td.title = str;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Flatten one level of nested object
+  function flatten(obj, prefix) {
+    const out = {};
+    for (const [k, v] of Object.entries(obj || {})) {
+      const key = prefix ? prefix + "." + k : k;
+      if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date) && Object.keys(v).length < 6) {
+        Object.assign(out, flatten(v, key));
+      } else if (Array.isArray(v)) {
+        out[key] = "[" + v.length + " items]";
+      } else {
+        out[key] = v;
+      }
+    }
+    return out;
+  }
+
+  function addHistory(text, ok) {
+    const list = document.getElementById("history-list");
+    const item = document.createElement("div");
+    item.className = "history-item";
+    const now = new Date();
+    const time = now.getHours().toString().padStart(2,"0") + ":" + now.getMinutes().toString().padStart(2,"0");
+    item.innerHTML = `
+      <span class="history-dot ${ok ? 'ok' : 'err'}"></span>
+      <span class="history-text">${text}</span>
+      <span class="history-time">${time}</span>`;
+    item.addEventListener("click", () => sendText(text));
+    list.insertBefore(item, list.firstChild);
+    if (list.children.length > 8) list.removeChild(list.lastChild);
+  }
+
+  function speak(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 1.05;
+    window.speechSynthesis.speak(u);
+  }
+</script>
+</body>
+</html>
